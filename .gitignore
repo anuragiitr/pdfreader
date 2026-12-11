@@ -16,6 +16,10 @@ __pycache__/
 # Logs
 *.log
 
-# Environment variable files (if any)
+# Secrets: never commit
 .env
-.env
+.env.*
+!.env.example
+
+# Generated vector index
+vector_store/

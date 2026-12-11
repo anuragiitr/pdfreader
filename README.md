@@ -1,144 +1,70 @@
-Here's an updated, more descriptive `README.md` based on your latest changes — including local model usage, Streamlit integration, and Phase 1 & 2 milestones:
+# PDF Insights Agent
 
----
+Ask questions about any PDF and get answers from an LLM that runs **entirely on your machine**.
+There are no API keys, and the document never leaves your laptop.
 
-````markdown
-# 📄 PDF Insights Agent
+Upload a PDF in the Streamlit app. Its text is chunked, embedded and indexed in FAISS, and a
+LangChain agent backed by **Mistral (via Ollama)** answers your questions from the most
+relevant passages. Follow-up questions work, and the conversation is shown as a chat.
 
-A local LLM-powered application to extract insights and answer questions from PDF documents.  
-Built using `LangChain`, `FAISS`, `pdfplumber`, `SentenceTransformers`, and `Streamlit`.  
-Uses **Mistral** via **Ollama** — no external API keys needed.
+## How it works
 
----
+```
+PDF ──pdfplumber──► text ──chunk (1000 chars, 100 overlap)──► MiniLM embeddings ──► FAISS index
+                                                                                     │
+question ──► LangChain ReAct agent ──calls tool──► QueryPDFDatabase ── top-k chunks ─┘
+                       │                                   │
+                       └──────── answer ◄── Mistral (Ollama) ◄── prompt = context + question
+```
 
-## 🔍 Key Features
+| Step | Implementation |
+|---|---|
+| Text extraction | `pdfplumber`, page by page (`utils/pdf_utils.py`) |
+| Chunking | LangChain `RecursiveCharacterTextSplitter` |
+| Embeddings | `sentence-transformers/all-MiniLM-L6-v2` (runs locally) |
+| Vector store | FAISS, persisted to `vector_store/` (`rag_tools.py`) |
+| Retrieval as a tool | the retriever is wrapped as a LangChain `Tool` so the agent decides when to look things up |
+| LLM | Mistral 7B served by Ollama |
+| UI | Streamlit with chat history in session state (`app.py`) |
 
-- ✅ Extracts text from any PDF using `pdfplumber`
-- ✅ Splits text into context-aware chunks
-- ✅ Embeds text locally using `all-MiniLM-L6-v2` from `sentence-transformers`
-- ✅ Stores and queries text chunks using `FAISS`
-- ✅ LLM Agent (via LangChain) answers user questions over the PDF content
-- ✅ Streamlit interface to upload PDFs and ask questions interactively
+## Run it
 
----
-
-## 🛠️ Setup
-
-### Prerequisites
-
-- Python 3.10+
-- Ollama installed and Mistral model pulled:
-  ```bash
-  brew install ollama       # or from https://ollama.com/download
-  ollama pull mistral
-````
-
-### Install Python dependencies
+Prerequisites: Python 3.10+ and [Ollama](https://ollama.com/download).
 
 ```bash
-python -m venv venv
-source venv/bin/activate
+ollama pull mistral
 
+python -m venv venv && source venv/bin/activate
 pip install -r requirements.txt
+
+streamlit run app.py          # web UI at http://localhost:8501
+# or
+python main.py                # terminal Q&A over sample.pdf (simple RetrievalQA chain)
 ```
 
----
-
-## 🚀 Run the App
-
-### Streamlit App
-
-```bash
-streamlit run app.py
-```
-
-Then open: [http://localhost:8501](http://localhost:8501)
-Upload a PDF and start asking questions!
-
----
-
-## 🧠 How It Works
-
-### ✅ Phase 1: Basic Pipeline
-
-1. **PDF Upload & Extraction**
-
-   * Extracts all text using `pdfplumber`
-2. **Text Chunking**
-
-   * Splits into overlapping chunks using LangChain’s `RecursiveCharacterTextSplitter`
-3. **QA Chain**
-
-   * Directly passes chunks into an LLM via LangChain for answering (no memory)
-
-### ✅ Phase 2: RAG with Vector DB
-
-1. **Embeddings**
-
-   * Text chunks are embedded using `sentence-transformers`
-2. **Vector Storage**
-
-   * Stored in `FAISS` for similarity search
-3. **Agent Tool**
-
-   * LangChain agent uses tool named `QueryPDFDatabase` to search and synthesize answers
-
----
-
-## 🧪 Example Questions
-
-* "Summarize key findings from the document"
-* "What are the issues highlighted in Q2?"
-* "List the drivers of revenue decline"
-
----
-
-## 📁 Repo Structure
+## Project structure
 
 ```
-PDFReader/
-├── app.py                  # Streamlit frontend
-├── main.py                 # CLI entry (optional)
-├── qa_agent.py             # LangChain agent logic
-├── pdf_extractor.py        # PDF text extraction
-├── vector_store/           # FAISS DB and embeddings
-├── requirements.txt
-└── README.md
+app.py              Streamlit UI: upload, index, agent, chat
+rag_tools.py        FAISS create/load + retrieval tool for the agent
+qa_agent.py         Minimal RetrievalQA chain used by the CLI
+main.py             Command-line entry point
+utils/pdf_utils.py  PDF → text
 ```
 
----
+## How it evolved
 
-## 🤖 Model
+The project was built in phases on feature branches and merged through pull requests:
 
-* 💡 Uses [Mistral](https://ollama.com/library/mistral) (via Ollama) for all LLM queries
-* No OpenAI API keys or cloud dependencies required
+1. **Text extraction:** pdfplumber pipeline
+2. **QA with an LLM:** first on the OpenAI API, then **moved to a local Mistral model via
+   Ollama** for privacy and zero cost
+3. **Streamlit UI:** upload a PDF and ask questions in the browser
+4. **RAG phase 2:** persistent FAISS index, retrieval exposed as an agent tool, multi-turn chat
 
----
+## Next steps
 
-## 📌 Roadmap
-
-* [x] Phase 1: Basic Q\&A with LangChain agent
-* [x] Phase 2: Embedding-based Retrieval + Answer generation (RAG)
-* [ ] Phase 3: Chat memory for multi-turn conversations
-* [ ] Phase 4: Multi-PDF or folder-based support
-* [ ] Phase 5: Deployment on HuggingFace/Streamlit Cloud or Docker
-
----
-
-## 🙌 Credits
-
-* Built using [LangChain](https://www.langchain.com/), [FAISS](https://github.com/facebookresearch/faiss), [SentenceTransformers](https://www.sbert.net/)
-* Local LLM via [Ollama](https://ollama.com/)
-
----
-
-## ⚠️ Note
-
-This is a local-first project: no data leaves your system.
-
-```
-
----
-
-Let me know if you’d like to break it into shorter sections or add badges, images, or demo GIFs!
-```
+- Show the source page numbers alongside each answer
+- Index several PDFs at once, with per-document filtering
+- Cache the index per file so a PDF isn't re-embedded on every rerun
+- Add an evaluation set to measure answer quality across chunk sizes and models
